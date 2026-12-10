@@ -57,6 +57,8 @@ def shortcut_tokens() -> dict[str, str]:
             raise RuntimeError("Shortcut tokens must belong to configured participants")
         if not isinstance(token, str) or len(token) < 32:
             raise RuntimeError("Each Shortcut token must be at least 32 characters")
+        if token in participants.values():
+            raise RuntimeError("Shortcut tokens must differ from full app bearer tokens")
         tokens.append(token)
     if len(set(tokens)) != len(tokens):
         raise RuntimeError("Each participant must have a unique Shortcut token")
