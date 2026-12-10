@@ -24,7 +24,10 @@ from .models import (
     SuggestionResponse,
 )
 from .preferences import get_preferences, set_preferences
-from .conversation_store import (\n    ingest_message, list_conversations, list_messages, recent_messages,\n    delete_conversation, delete_all_messages,\n)
+from .conversation_store import (
+    ingest_message, list_conversations, list_messages, recent_messages,
+    delete_conversation, delete_all_messages,
+)
 from .security import current_participant, current_shortcut_participant
 from .services import analyze_message, analyze_conversation, build_suggestions
 
@@ -150,6 +153,25 @@ def conversation_messages(
         conversation_id=conversation_id,
         messages=[ConversationMessage(**item) for item in messages],
     )
+
+
+@app.delete("/v1/conversations/{conversation_id}")
+def remove_conversation(
+    conversation_id: str,
+    participant_id: str = Depends(current_participant),
+) -> dict[str, int | bool]:
+    # Deletion remains available even when assistance has been switched off.
+    deleted = delete_conversation(participant_id, conversation_id)
+    return {"deleted": True, "messages_deleted": deleted}
+
+
+@app.delete("/v1/messages")
+def remove_all_messages(
+    participant_id: str = Depends(current_participant),
+) -> dict[str, int | bool]:
+    # Allow deletion even when assistance has already been switched off.
+    deleted = delete_all_messages(participant_id)
+    return {"deleted": True, "messages_deleted": deleted}
 
 
 @app.post("/v1/messages/analyze", response_model=MessageAnalyzeResponse)
