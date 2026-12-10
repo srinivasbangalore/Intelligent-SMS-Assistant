@@ -1,7 +1,7 @@
 """FastAPI application for the Intelligent SMS Assistant."""
 from __future__ import annotations
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, status
 
 from .models import (
     CalendarContextRequest,
@@ -10,11 +10,16 @@ from .models import (
     FeedbackResponse,
     MessageAnalyzeRequest,
     MessageAnalyzeResponse,
+    PreferencesResponse,
+    PreferencesUpdateRequest,
     SuggestionRequest,
     SuggestionResponse,
 )
+from .preferences import get_preferences, set_preferences
 from .security import current_participant
 from .services import analyze_message, build_suggestions
+
+CONSENT_VERSION = "privacy-v1"
 
 app = FastAPI(
     title="Intelligent SMS Assistant API",
@@ -24,6 +29,16 @@ app = FastAPI(
         "It never sends SMS or reads message threads."
     ),
 )
+
+
+def _require_assistance(participant_id: str) -> dict:
+    preferences = get_preferences(participant_id)
+    if not preferences["assistance_enabled"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Assistance is disabled. Enable it in participant preferences first.",
+        )
+    return preferences
 
 
 @app.get("/health")
@@ -36,12 +51,45 @@ def profile(participant_id: str = Depends(current_participant)) -> dict[str, str
     return {"participant_id": participant_id}
 
 
+@app.get("/v1/preferences", response_model=PreferencesResponse)
+def read_preferences(
+    participant_id: str = Depends(current_participant),
+) -> PreferencesResponse:
+    return PreferencesResponse(
+        participant_id=participant_id,
+        **get_preferences(participant_id),
+    )
+
+
+@app.put("/v1/preferences", response_model=PreferencesResponse)
+def update_preferences(
+    request: PreferencesUpdateRequest,
+    participant_id: str = Depends(current_participant),
+) -> PreferencesResponse:
+    if request.consent_version != CONSENT_VERSION:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Please review and accept the current consent version: {CONSENT_VERSION}",
+        )
+    saved = set_preferences(
+        participant_id=participant_id,
+        assistance_enabled=request.assistance_enabled,
+        ai_processing_consent=request.ai_processing_consent,
+        consent_version=request.consent_version,
+    )
+    return PreferencesResponse(participant_id=participant_id, **saved)
+
+
 @app.post("/v1/messages/analyze", response_model=MessageAnalyzeResponse)
 def analyze(
     request: MessageAnalyzeRequest,
     participant_id: str = Depends(current_participant),
 ) -> MessageAnalyzeResponse:
-    scheduling, date_time, clarification, summary = analyze_message(request.text)
+    preferences = _require_assistance(participant_id)
+    scheduling, date_time, clarification, summary = analyze_message(
+        request.text,
+        allow_ai=preferences["ai_processing_consent"],
+    )
     return MessageAnalyzeResponse(
         participant_id=participant_id,
         scheduling_intent=scheduling,
@@ -56,6 +104,7 @@ def calendar_context(
     request: CalendarContextRequest,
     participant_id: str = Depends(current_participant),
 ) -> CalendarContextResponse:
+    _require_assistance(participant_id)
     # The client sends only a coarse availability value, never calendar events.
     return CalendarContextResponse(
         participant_id=participant_id,
@@ -69,10 +118,14 @@ def suggestions(
     request: SuggestionRequest,
     participant_id: str = Depends(current_participant),
 ) -> SuggestionResponse:
+    preferences = _require_assistance(participant_id)
     return SuggestionResponse(
         participant_id=participant_id,
         suggestions=build_suggestions(
-            request.incoming_message, request.availability, request.tone
+            request.incoming_message,
+            request.availability,
+            request.tone,
+            allow_ai=preferences["ai_processing_consent"],
         ),
     )
 
@@ -82,6 +135,7 @@ def feedback(
     request: FeedbackRequest,
     participant_id: str = Depends(current_participant),
 ) -> FeedbackResponse:
-    # Persistence/analytics will be added in a later milestone. Do not log
-    # message text or feedback comments in this initial privacy-first version.
+    _require_assistance(participant_id)
+    # Feedback persistence/analytics is a later milestone. Do not log
+    # message text or feedback comments.
     return FeedbackResponse()
