@@ -3,6 +3,8 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.config import participant_tokens
+from app import services
+from app.ai_provider import AIProviderError
 
 
 ALICE = "alice-token-" + "a" * 40
@@ -121,3 +123,42 @@ def test_short_tokens_fail_closed(monkeypatch):
     client = client_with_tokens(monkeypatch, '{"alice":"short"}')
     response = client.get("/v1/profile", headers={"Authorization": f"Bearer {ALICE}"})
     assert response.status_code == 503
+
+
+def test_ai_analysis_used_when_explicitly_enabled(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    monkeypatch.setattr(
+        services, "request_structured",
+        lambda *args, **kwargs: {
+            "scheduling_intent": True,
+            "detected_date_or_time": True,
+            "needs_clarification": False,
+            "summary": "A meeting is proposed for tomorrow.",
+        },
+    )
+    assert services.analyze_message("Let's get together") == (
+        True, True, False, "A meeting is proposed for tomorrow."
+    )
+
+
+def test_ai_suggestions_used_when_explicitly_enabled(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    monkeypatch.setattr(
+        services, "request_structured",
+        lambda *args, **kwargs: {"suggestions": ["Tomorrow works for me."]},
+    )
+    assert services.build_suggestions("Meet tomorrow?", "available", "friendly") == [
+        "Tomorrow works for me."
+    ]
+
+
+def test_ai_failure_falls_back_without_exposing_exception(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+
+    def fail(*args, **kwargs):
+        raise AIProviderError("simulated provider failure")
+
+    monkeypatch.setattr(services, "request_structured", fail)
+    result = services.analyze_message("Can we meet tomorrow?")
+    assert result[0] is True
+    assert result[1] is True
