@@ -97,3 +97,25 @@ def list_messages(participant_id: str, conversation_id: str, limit: int = 50) ->
         ) ORDER BY received_at ASC, id ASC""", (participant_id, conversation_id, limit)).fetchall()
     return [{"message_id": row["id"], "sender": row["sender"], "text": row["message_text"],
              "received_at": datetime.fromisoformat(row["received_at"])} for row in rows]
+
+
+def delete_conversation(participant_id: str, conversation_id: str) -> int:
+    """Permanently delete one conversation belonging to this participant."""
+    with closing(_connect()) as connection:
+        with connection:
+            cursor = connection.execute(
+                "DELETE FROM conversation_messages WHERE participant_id=? AND conversation_id=?",
+                (participant_id, conversation_id),
+            )
+            return cursor.rowcount
+
+
+def delete_all_messages(participant_id: str) -> int:
+    """Permanently delete all ingested message content for this participant."""
+    with closing(_connect()) as connection:
+        with connection:
+            cursor = connection.execute(
+                "DELETE FROM conversation_messages WHERE participant_id=?",
+                (participant_id,),
+            )
+            return cursor.rowcount
