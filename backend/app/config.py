@@ -38,3 +38,26 @@ def participant_tokens() -> dict[str, str]:
         raise RuntimeError("Each participant must have a unique bearer token")
 
     return dict(value)
+
+
+
+def shortcut_tokens() -> dict[str, str]:
+    """Return separately scoped credentials allowed only for Shortcut ingestion."""
+    raw = os.getenv("ASSISTANT_SHORTCUT_TOKENS", "{}")
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("ASSISTANT_SHORTCUT_TOKENS must be valid JSON") from exc
+    if not isinstance(value, dict) or not value:
+        raise RuntimeError("ASSISTANT_SHORTCUT_TOKENS must contain at least one participant")
+    participants = participant_tokens()
+    tokens: list[str] = []
+    for participant_id, token in value.items():
+        if participant_id not in participants:
+            raise RuntimeError("Shortcut tokens must belong to configured participants")
+        if not isinstance(token, str) or len(token) < 32:
+            raise RuntimeError("Each Shortcut token must be at least 32 characters")
+        tokens.append(token)
+    if len(set(tokens)) != len(tokens):
+        raise RuntimeError("Each participant must have a unique Shortcut token")
+    return dict(value)
