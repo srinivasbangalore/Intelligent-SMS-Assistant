@@ -81,24 +81,31 @@ $env:ANTHROPIC_MODEL = "claude-sonnet-4-5-20250929"
 
 Never enter your Claude password or consumer login cookie. Keep the API key private and do not commit it.
 
-### Qwen running locally with llama.cpp
+### Qwen running locally with Ollama
 
-Start the local model server in a separate PowerShell window. Example (replace the path with your Qwen GGUF model):
+In PowerShell, see which models are already installed:
 
 ```powershell
-llama-server.exe -m "C:\models\your-qwen-model.gguf" --host 127.0.0.1 --port 8080
+ollama list
 ```
 
-In the backend PowerShell window:
+If you need a Qwen model, download one (this example uses a 7B model; choose a size your PC can run):
+
+```powershell
+ollama pull qwen2.5:7b
+ollama run qwen2.5:7b
+```
+
+Ollama's Windows app normally runs its local API in the background at port 11434. Exit the interactive chat with `/bye`. In the backend PowerShell window:
 
 ```powershell
 $env:AI_PROVIDER = "local"
-$env:LOCAL_LLM_BASE_URL = "http://127.0.0.1:8080/v1"
-$env:LOCAL_LLM_MODEL = "Qwen2.5-7B-Instruct"
+$env:LOCAL_LLM_BASE_URL = "http://127.0.0.1:11434/v1"
+$env:LOCAL_LLM_MODEL = "qwen2.5:7b"
 $env:LOCAL_LLM_API_KEY = ""
 ```
 
-Use the model alias actually served by llama.cpp. If you use Ollama instead, its OpenAI-compatible base URL is commonly `http://127.0.0.1:11434/v1`; set `LOCAL_LLM_MODEL` to the exact local tag, such as `qwen2.5:7b`.
+Use the exact model tag shown by `ollama list`. Ollama accepts OpenAI-compatible chat-completion requests at `http://127.0.0.1:11434/v1/chat/completions` and supports JSON response mode.
 
 **Local networking note:** the model URL is resolved from the machine running FastAPI. If FastAPI runs in the cloud, `127.0.0.1` points to the cloud machine, not your PC. Run both FastAPI and Qwen on your PC for a local-only setup. Do not expose the model server directly to the public internet. The iPhone app requires HTTPS, so connecting a phone to a locally hosted backend requires a secure HTTPS/private-network setup.
 
