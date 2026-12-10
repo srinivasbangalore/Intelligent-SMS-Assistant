@@ -152,9 +152,9 @@ See [docs/windows-pc-setup.md](docs/windows-pc-setup.md) for Windows installatio
 
 A SwiftUI iOS 17+ client is available in [`ios/`](ios/README.md). It includes participant settings, Keychain token storage, consent controls, and private reply-draft suggestions. Generate the Xcode project with XcodeGen and build on macOS; signing and real-device validation are still required. The app does not read Apple Messages or send messages.
 
-## iPhone Shortcuts prototype guide
+## Automatic iPhone Messages ingestion pilot
 
-See [docs/ios-shortcuts-setup.md](docs/ios-shortcuts-setup.md) for instructions to configure participant consent and build a private, consent-based "Suggest a reply" Shortcut. This is a manual configuration guide, not an installable Shortcut export; validate behavior on the target iOS version.
+See [docs/automatic-shortcut-ingestion.md](docs/automatic-shortcut-ingestion.md) for the new Message Personal Automation bridge, dedicated ingestion-only credentials, persistent participant-isolated conversation history, and on-device validation checklist. This is a configured Shortcut workflow, not an installable Shortcut export. Universal all-sender capture is not guaranteed by iOS.
 
 ## Important iOS limitations
 
@@ -168,6 +168,9 @@ iOS does not provide a general-purpose API for silently reading all SMS/iMessage
 - [x] Configurable AI providers with local fallback and consent gating
 - [x] Document a consent-based iOS Shortcuts prototype flow (real-device validation remains outstanding)
 - [x] Add native SwiftUI iPhone client source and project configuration (Xcode/device validation outstanding)
+- [x] Add scoped Shortcut-only ingestion credentials and authenticated message ingestion
+- [x] Persist participant-isolated conversation history with deduplication and bounded context analysis
+- [ ] Validate universal Message-trigger capture on a physical iPhone
 - [ ] Self-service token revocation and account deletion
 - [ ] Persist feedback safely with retention controls
 - [x] Run backend tests in CI and build the backend Docker image
