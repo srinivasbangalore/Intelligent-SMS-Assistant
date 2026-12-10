@@ -62,6 +62,10 @@ curl -H "Authorization: Bearer $TOKEN" \
 
 The initial analysis and reply suggestions use simple deterministic rules, not an external AI model. Feedback is accepted but is not persisted yet. Calendar context is not stored; only the supplied coarse availability is echoed in the response.
 
+## iPhone Shortcuts prototype guide
+
+See [docs/ios-shortcuts-setup.md](docs/ios-shortcuts-setup.md) for step-by-step instructions to build a private, consent-based "Suggest a reply" Shortcut, optionally connect a Messages Personal Automation, keep calendar checks on-device, and display suggestions without sending messages. This is a manual configuration guide, not an installable Shortcut export; validate behavior on the target iOS version.
+
 ## Important iOS limitations
 
 iOS does not provide a general-purpose API for silently reading all SMS/iMessage threads, monitoring every incoming and outgoing message continuously, or sending messages invisibly in the background. Message Personal Automations and Shortcuts capabilities vary by device, OS version, and user settings. Treat automation as a user-configured convenience, not guaranteed interception.
@@ -74,5 +78,5 @@ iOS does not provide a general-purpose API for silently reading all SMS/iMessage
 - [ ] Execute tests in CI and add coverage for edge cases
 - [ ] Persist opt-in profiles and feedback safely
 - [ ] Add a configurable AI provider for richer analysis and suggestions
-- [ ] Document and validate iOS Shortcuts flows on real devices
+- [x] Document a consent-based iOS Shortcuts prototype flow (real-device validation remains outstanding)
 - [ ] Add deployment and operational security guidance
