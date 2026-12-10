@@ -123,3 +123,13 @@ The API stores message text, sender labels, conversation IDs, and timestamps so 
 - [ ] No reply is sent automatically.
 
 If the blank trigger is rejected and the single-space workaround is used, the system will miss messages without spaces. If sender metadata is absent, it also cannot automatically separate arbitrary conversations. In either case this is a useful pilot, not universal capture. This prototype does not capture outgoing messages and cannot reconstruct a complete thread from Messages.
+
+
+## Delete stored message data
+
+The authenticated iOS app bearer token can permanently delete stored message content:
+
+- Delete one conversation: `DELETE /v1/conversations/{conversation_id}`
+- Delete all ingested messages for the signed-in participant: `DELETE /v1/messages`
+
+Both endpoints return the number of deleted messages. The all-messages endpoint remains available after assistance is switched off, so a participant can turn the feature off and then erase their stored message history. The Shortcut-only ingestion token cannot read or delete history. Deletion applies to the assistant's SQLite message store; it does not delete messages from Apple Messages or copies already sent to an AI provider.
