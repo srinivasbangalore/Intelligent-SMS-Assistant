@@ -262,3 +262,46 @@ def test_ai_failure_falls_back_without_exposing_exception(monkeypatch):
     result = services.analyze_message("Can we meet tomorrow?", allow_ai=True)
     assert result[0] is True
     assert result[1] is True
+
+
+
+def test_api_does_not_call_ai_without_individual_ai_consent(monkeypatch, tmp_path):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    client = client_with_tokens(monkeypatch, tmp_path)
+    enable_assistance(client, ai=False)
+
+    def unexpected_ai_call(*args, **kwargs):
+        raise AssertionError("AI provider must not be called without participant consent")
+
+    monkeypatch.setattr(services, "request_structured", unexpected_ai_call)
+    response = client.post(
+        "/v1/messages/analyze",
+        headers=headers(),
+        json={"text": "Can we meet tomorrow?"},
+    )
+    assert response.status_code == 200
+
+
+def test_api_calls_ai_only_after_individual_ai_consent(monkeypatch, tmp_path):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    client = client_with_tokens(monkeypatch, tmp_path)
+    enable_assistance(client, ai=True)
+    calls = []
+
+    def fake_ai(*args, **kwargs):
+        calls.append(True)
+        return {
+            "scheduling_intent": True,
+            "detected_date_or_time": True,
+            "needs_clarification": False,
+            "summary": "A meeting is proposed for tomorrow.",
+        }
+
+    monkeypatch.setattr(services, "request_structured", fake_ai)
+    response = client.post(
+        "/v1/messages/analyze",
+        headers=headers(),
+        json={"text": "Can we meet tomorrow?"},
+    )
+    assert response.status_code == 200
+    assert calls == [True]
