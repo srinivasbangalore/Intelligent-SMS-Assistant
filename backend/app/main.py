@@ -35,7 +35,7 @@ app = FastAPI(
     version="0.1.0",
     description=(
         "Consent-based API for private message analysis and reply suggestions. "
-        "It never sends SMS or reads message threads."
+        "It never sends messages or accesses the Messages database; it only stores events explicitly submitted by a configured Shortcut."
     ),
 )
 
