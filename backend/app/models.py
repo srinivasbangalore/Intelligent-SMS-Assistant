@@ -35,22 +35,13 @@ class MessageAnalyzeResponse(StrictModel):
 
 
 class CalendarContextRequest(StrictModel):
+    # Deliberately accept only a coarse status; never send calendar labels or events.
     availability: Availability
-    window_label: str = Field(min_length=1, max_length=120)
-
-    @field_validator("window_label")
-    @classmethod
-    def label_must_not_be_blank(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("window_label must not be blank")
-        return value
 
 
 class CalendarContextResponse(StrictModel):
     participant_id: str
     availability: Availability
-    window_label: str
 
 
 class SuggestionRequest(StrictModel):
