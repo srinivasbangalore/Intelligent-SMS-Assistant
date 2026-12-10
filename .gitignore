@@ -5,3 +5,10 @@ __pycache__/
 venv/
 .env
 .DS_Store
+backend/data/
+*.sqlite3
+ios/build/
+ios/IntelligentSMSAssistant.xcodeproj/
+DerivedData/
+xcuserdata/
+*.xcuserstate
