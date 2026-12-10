@@ -9,16 +9,50 @@ This guide builds a **user-controlled suggestion workflow**. It does not install
 - Do not assume an automation can read an entire conversation, reliably capture outgoing messages, or run continuously in the background.
 - The backend never sends an SMS/iMessage. It returns editable suggestions only.
 - Calendar events stay on-device. The only calendar-related value sent to the API is one of `available`, `busy`, or `unknown`.
-- Obtain the other participant's informed consent before forwarding any message content to the service. Do not enable this for group chats or sensitive conversations without everyone’s consent.
+- Obtain informed consent before forwarding message content to the service. Do not enable this for group chats or sensitive conversations without everyone’s consent.
 
 ## Prerequisites
 
 1. The FastAPI service is deployed behind HTTPS and reachable from the iPhone. Do not expose a development server directly to the public internet.
 2. Each participant has their own participant ID and unique random bearer token (at least 32 characters), provisioned by the service operator.
 3. Store each token only in that participant's own Shortcut. Never share tokens in a shared Shortcut, screenshot, chat, or repository.
-4. Each participant has independently opted in and understands what message text is sent to the backend.
+4. Each participant has independently reviewed the privacy disclosure and opted in.
 
-Set the API base URL and token as Shortcut variables. Example base URL: `https://YOUR-HOST.example`. Do not put real tokens in this repository.
+## Participant opt-in (required before using the Shortcut)
+
+Each participant must call the preferences endpoint using their own token. This can be configured as a separate "Enable assistant" Shortcut or performed by the app/client that manages the participant's settings.
+
+To enable local rules without sending content to an external AI provider:
+
+```http
+PUT /v1/preferences
+Authorization: Bearer YOUR_PRIVATE_TOKEN
+Content-Type: application/json
+
+{
+  "assistance_enabled": true,
+  "ai_processing_consent": false,
+  "consent_version": "privacy-v1"
+}
+```
+
+To separately consent to AI processing, set `ai_processing_consent` to `true` only after reading the AI disclosure in the repository README. AI consent requires assistance to be enabled. The server only calls the configured AI provider for that participant when this flag is true.
+
+To withdraw consent and disable all assistant endpoints for that participant:
+
+```http
+PUT /v1/preferences
+Authorization: Bearer YOUR_PRIVATE_TOKEN
+Content-Type: application/json
+
+{
+  "assistance_enabled": false,
+  "ai_processing_consent": false,
+  "consent_version": "privacy-v1"
+}
+```
+
+The server stores only the participant's consent flags, consent version, and update timestamp in SQLite. It does not store the message excerpt in this preferences database. Disabling assistance blocks message analysis, calendar context, suggestions, and feedback for that participant. Token rotation is still handled by the service operator; self-service token revocation is not implemented yet.
 
 ## Build the "Suggest a reply" Shortcut
 
@@ -46,7 +80,7 @@ In the Shortcuts app, create a Shortcut named **Suggest a reply**:
    - JSON key `availability`: `Availability` (or the literal `unknown`)
    - JSON key `tone`: `friendly` (or `neutral` / `professional`)
    - Use the same Authorization and Content-Type headers.
-6. Use **Get Dictionary Value** for `suggestions`, then **Choose from List` or **Show Result** to display the reply options privately.
+6. Use **Get Dictionary Value** for `suggestions`, then **Choose from List** or **Show Result** to display the reply options privately.
 7. Do not add **Send Message**. Copy or manually edit a suggestion and return to Messages to decide whether to send it yourself.
 
 ### Optional: Message Personal Automation
@@ -91,7 +125,8 @@ The response includes `suggestions` and `requires_user_review: true`.
 
 ## Privacy and safety checklist
 
-- [ ] Each participant has explicitly opted in.
+- [ ] Each participant has reviewed the privacy disclosure and explicitly opted in.
+- [ ] AI processing consent is separately enabled only when desired.
 - [ ] Each participant uses a separate token and private Shortcut.
 - [ ] The service is HTTPS-only; tokens are not embedded in shared files.
 - [ ] Only the minimum message excerpt needed for the request is submitted.
@@ -99,8 +134,8 @@ The response includes `suggestions` and `requires_user_review: true`.
 - [ ] No event details, full conversation history, or contact list is uploaded.
 - [ ] No automatic message-sending action is present.
 - [ ] Notifications and Shortcut results are not visible on a shared lock screen.
-- [ ] Participant can disable/delete their automation and revoke their token.
+- [ ] Participant can disable assistance and delete their local automation; ask the service operator to rotate their token if it is exposed.
 
 ## Limitations and next steps
 
-This is a manual-assisted prototype guide, not an installable Shortcut export. Apple changes Shortcuts action names and automation behavior across iOS releases. Confirm each action on the target device before relying on it. The current backend does not persist calendar context or feedback and uses deterministic reply rules rather than a hosted language model.
+This is a manual-assisted prototype guide, not an installable Shortcut export. Apple changes Shortcuts action names and automation behavior across iOS releases. Confirm each action on the target device before relying on it. Feedback is not persisted yet. Real-device validation and production security review remain outstanding.
