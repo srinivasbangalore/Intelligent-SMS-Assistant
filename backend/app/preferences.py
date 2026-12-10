@@ -72,23 +72,23 @@ def set_preferences(
     with closing(_connect()) as connection:
         with connection:
             connection.execute(
-            """
-            INSERT INTO participant_preferences
-                (participant_id, assistance_enabled, ai_processing_consent,
-                 consent_version, updated_at)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(participant_id) DO UPDATE SET
-                assistance_enabled = excluded.assistance_enabled,
-                ai_processing_consent = excluded.ai_processing_consent,
-                consent_version = excluded.consent_version,
-                updated_at = excluded.updated_at
-            """,
-            (
-                participant_id,
-                int(assistance_enabled),
-                int(ai_processing_consent),
-                consent_version,
-                now,
-            ),
-        )
+                """
+                INSERT INTO participant_preferences
+                    (participant_id, assistance_enabled, ai_processing_consent,
+                     consent_version, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(participant_id) DO UPDATE SET
+                    assistance_enabled = excluded.assistance_enabled,
+                    ai_processing_consent = excluded.ai_processing_consent,
+                    consent_version = excluded.consent_version,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    participant_id,
+                    int(assistance_enabled),
+                    int(ai_processing_consent),
+                    consent_version,
+                    now,
+                ),
+            )
     return get_preferences(participant_id)
