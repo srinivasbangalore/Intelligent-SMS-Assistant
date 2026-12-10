@@ -1,4 +1,7 @@
-"""Persistent participant preferences; stores consent flags, never message content."""
+"""Persistent participant preferences; stores consent flags, never message content.
+
+Rows are keyed by the authenticated participant ID, not by client-supplied identity.
+"""
 from __future__ import annotations
 
 import os
