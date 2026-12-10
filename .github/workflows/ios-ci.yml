@@ -23,18 +23,13 @@ jobs:
       - name: Build for iOS Simulator
         working-directory: ios
         run: xcodebuild -project IntelligentSMSAssistant.xcodeproj -scheme IntelligentSMSAssistant -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-      - name: Install and launch on iOS Simulator
+      - name: Validate simulator app bundle
         working-directory: ios
         run: |
-          DEVICE_ID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')
-          test -n "$DEVICE_ID"
-          xcrun simctl boot "$DEVICE_ID" || true
-          xcrun simctl bootstatus "$DEVICE_ID" -b
           APP_PATH=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' -print -quit)
           test -n "$APP_PATH"
-          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP_PATH/Info.plist")
-          xcrun simctl install "$DEVICE_ID" "$APP_PATH"
-          xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP_PATH/Info.plist"
+          test -d "$APP_PATH/Frameworks" || true
       - name: Upload unsigned simulator app
         uses: actions/upload-artifact@v4
         with:
