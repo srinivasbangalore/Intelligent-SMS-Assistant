@@ -118,5 +118,5 @@ iOS does not provide a general-purpose API for silently reading all SMS/iMessage
 - [x] Document a consent-based iOS Shortcuts prototype flow (real-device validation remains outstanding)\n- [x] Add native SwiftUI iPhone client source and project configuration (Xcode/device validation outstanding)
 - [ ] Self-service token revocation and account deletion
 - [ ] Persist feedback safely with retention controls
-- [ ] Execute tests in CI and add coverage for deployment and operational edge cases
+- [x] Run backend tests in CI and build the backend Docker image
 - [ ] Add deployment and operational security guidance
