@@ -150,7 +150,7 @@ final class AssistantViewModel: ObservableObject {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 25
-        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -162,7 +162,7 @@ final class AssistantViewModel: ObservableObject {
         }
         guard (200..<300).contains(http.statusCode) else {
             let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
-            throw AssistantError.server(detail ?? "Server request failed (HTTP \\(http.statusCode)).")
+            throw AssistantError.server(detail ?? "Server request failed (HTTP \(http.statusCode)).")
         }
         return try JSONDecoder().decode(T.self, from: data)
     }
