@@ -1,3 +1,5 @@
+"""API regression tests, including participant consent and opt-out enforcement."""
+
 import pytest
 from fastapi.testclient import TestClient
 
