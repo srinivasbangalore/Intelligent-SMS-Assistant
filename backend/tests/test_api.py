@@ -188,10 +188,10 @@ def test_calendar_endpoint_accepts_only_coarse_availability(monkeypatch, tmp_pat
     response = client.post(
         "/v1/calendar/context",
         headers=headers(),
-        json={"availability": "available", "window_label": "Friday afternoon"},
+        json={"availability": "available"},
     )
     assert response.status_code == 200
-    assert response.json()["availability"] == "available"
+    assert response.json() == {"participant_id": "alice", "availability": "available"}
 
 
 def test_invalid_availability_is_rejected(monkeypatch, tmp_path):
@@ -200,7 +200,7 @@ def test_invalid_availability_is_rejected(monkeypatch, tmp_path):
     response = client.post(
         "/v1/calendar/context",
         headers=headers(),
-        json={"availability": "maybe", "window_label": "Friday"},
+        json={"availability": "maybe"},
     )
     assert response.status_code == 422
 
