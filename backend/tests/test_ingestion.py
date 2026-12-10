@@ -105,3 +105,33 @@ def test_shortcut_token_cannot_read_conversations_or_change_preferences(api):
         "assistance_enabled": False, "ai_processing_consent": False,
         "consent_version": "privacy-v1",
     }).status_code == 401
+
+
+def test_participant_can_delete_one_conversation_and_all_message_data(api):
+    enable(api, ALICE)
+    enable(api, BOB)
+    for text in ("First message", "Second message"):
+        response = api.post("/v1/ingest/messages", headers=auth(ALICE_SHORTCUT),
+                            json=event(text=text, received="2026-12-10T12:00:00Z" if text.startswith("First") else "2026-12-10T12:01:00Z"))
+        assert response.status_code == 200
+    assert api.post("/v1/ingest/messages", headers=auth(BOB_SHORTCUT), json=event()).status_code == 200
+
+    removed = api.delete("/v1/conversations/contact:alice-friend", headers=auth(ALICE))
+    assert removed.status_code == 200
+    assert removed.json() == {"deleted": True, "messages_deleted": 2}
+    assert api.get("/v1/conversations", headers=auth(ALICE)).json()["conversations"] == []
+    # Deletion remains available after the participant disables assistance.
+    api.put("/v1/preferences", headers=auth(ALICE), json={
+        "assistance_enabled": False, "ai_processing_consent": False,
+        "consent_version": "privacy-v1",
+    })
+    assert api.delete("/v1/messages", headers=auth(ALICE)).json() == {
+        "deleted": True, "messages_deleted": 0,
+    }
+    # Participant deletion cannot affect another participant's records.
+    assert len(api.get("/v1/conversations", headers=auth(BOB)).json()["conversations"]) == 1
+
+
+def test_shortcut_token_cannot_delete_message_data(api):
+    enable(api, ALICE)
+    assert api.delete("/v1/messages", headers=auth(ALICE_SHORTCUT)).status_code == 401
