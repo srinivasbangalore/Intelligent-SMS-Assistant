@@ -23,13 +23,6 @@ New-Item -ItemType Directory -Force "$HOME\source" | Out-Null
 Set-Location "$HOME\source"
 git clone https://github.com/srinivasbangalore/Intelligent-SMS-Assistant.git
 Set-Location Intelligent-SMS-Assistant
-```
-
-The commands above create the folder if it does not already exist.
-
-Open the folder in VS Code:
-
-```powershell
 code .
 ```
 
@@ -43,22 +36,17 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-If PowerShell blocks activation, run this in the current PowerShell window, then activate again:
+If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` and activate again.
 
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
+## 4. Configure participant credentials
 
-## 4. Configure local-only test credentials
-
-Generate two different random tokens. Run this twice:
+Generate two different random tokens (run this twice):
 
 ```powershell
 python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Set the values in the same PowerShell window. Replace both examples with the generated values:
+Set the values in the same PowerShell window:
 
 ```powershell
 $env:ASSISTANT_API_TOKENS = '{"alice":"PASTE_FIRST_RANDOM_TOKEN_HERE","bob":"PASTE_SECOND_RANDOM_TOKEN_HERE"}'
@@ -66,90 +54,67 @@ $env:ASSISTANT_PREFERENCES_DB = "$PWD\data\participant_preferences.sqlite3"
 $env:AI_PROVIDER = "rules"
 ```
 
-Do not commit real bearer tokens, API keys, or a populated `.env` file. Keep AI off while doing local tests.
+Do not commit real bearer tokens, API keys, or a populated `.env` file.
 
-## 5. Run the full backend test suite
-
-From the `backend` directory, with the virtual environment active:
+## 5. Run tests and start the backend
 
 ```powershell
 python -m pytest -q
-```
-
-The expanded suite currently passes 45 tests in GitHub Actions. Your local result should also show 45 passed when using the same commit and dependency versions. If it differs, copy the full error output before changing code.
-
-## 6. Run the API locally
-
-In that same PowerShell window:
-
-```powershell
 python -m uvicorn app.main:app --reload
 ```
 
-Open:
-- API health: http://127.0.0.1:8000/health
-- Interactive API documentation: http://127.0.0.1:8000/docs
+Open http://127.0.0.1:8000/health and http://127.0.0.1:8000/docs. In Swagger, authorize with `Bearer YOUR_ALICE_TOKEN`, inspect `GET /v1/preferences`, and opt in using `PUT /v1/preferences`. AI processing must be explicitly enabled per participant; leave it false for local-rule tests. Stop the server with Ctrl+C.
 
-In Swagger, click **Authorize** and enter `Bearer YOUR_ALICE_TOKEN`. Try `GET /v1/preferences` first. It should show both consent flags as false. Then use `PUT /v1/preferences` to opt in with `ai_processing_consent: false`, and test `POST /v1/suggestions/generate`.
+## 6. Select your AI model
 
-For example:
+AI is off by default. Choose exactly one provider in the PowerShell window **before starting/restarting Uvicorn**. Every participant must separately set `ai_processing_consent: true` after reviewing the provider disclosure.
 
-```json
-{
-  "assistance_enabled": true,
-  "ai_processing_consent": false,
-  "consent_version": "privacy-v1"
-}
-```
+### Claude through Anthropic API
 
-Use the Bob token separately and verify Bob remains opted out. Turn Alice's assistance off and verify her suggestions request returns HTTP 403. Do not use real private messages during initial tests.
-
-Stop the server with Ctrl+C.
-
-To rebuild from your PC after editing files, return to the repository root and push your commit:
+Claude Pro does not include Anthropic API access. You need a separate API key and API billing from the Anthropic Console:
 
 ```powershell
-cd ..
-git add .
-git commit -m "Describe your change"
-git push origin main
+$env:AI_PROVIDER = "anthropic"
+$env:ANTHROPIC_API_KEY = "PASTE_ANTHROPIC_API_KEY_HERE"
+$env:ANTHROPIC_MODEL = "claude-sonnet-4-5-20250929"
 ```
 
-GitHub Actions runs the matching backend or iOS workflow automatically when the changed paths match the workflow filters. Check the **Actions** tab for the result.
+Never enter your Claude password or consumer login cookie. Keep the API key private and do not commit it.
+
+### Qwen running locally with llama.cpp
+
+Start the local model server in a separate PowerShell window. Example (replace the path with your Qwen GGUF model):
+
+```powershell
+llama-server.exe -m "C:\models\your-qwen-model.gguf" --host 127.0.0.1 --port 8080
+```
+
+In the backend PowerShell window:
+
+```powershell
+$env:AI_PROVIDER = "local"
+$env:LOCAL_LLM_BASE_URL = "http://127.0.0.1:8080/v1"
+$env:LOCAL_LLM_MODEL = "Qwen2.5-7B-Instruct"
+$env:LOCAL_LLM_API_KEY = ""
+```
+
+Use the model alias actually served by llama.cpp. If you use Ollama instead, its OpenAI-compatible base URL is commonly `http://127.0.0.1:11434/v1`; set `LOCAL_LLM_MODEL` to the exact local tag, such as `qwen2.5:7b`.
+
+**Local networking note:** the model URL is resolved from the machine running FastAPI. If FastAPI runs in the cloud, `127.0.0.1` points to the cloud machine, not your PC. Run both FastAPI and Qwen on your PC for a local-only setup. Do not expose the model server directly to the public internet. The iPhone app requires HTTPS, so connecting a phone to a locally hosted backend requires a secure HTTPS/private-network setup.
+
+### Provider privacy
+
+Anthropic/OpenAI send submitted excerpts to the selected cloud provider. The local option sends excerpts to the configured model server; they remain on your PC only when both FastAPI and the model server run there and no external proxy is used. Calendar events are never uploaded; only coarse availability may be included. API keys belong only in backend environment variables, never in the iPhone app or Shortcut.
 
 ## 7. Build the iPhone app without owning a Mac
 
-The iOS source is already in this GitHub repository. Every push touching `ios/` or its workflow starts a GitHub Actions job on a hosted macOS runner:
+The iOS source is in this repository. Open https://github.com/srinivasbangalore/Intelligent-SMS-Assistant/actions, select **iOS build**, and download the `IntelligentSMSAssistant-simulator-app` artifact after a successful run. It is an unsigned simulator app, not an installable iPhone IPA. Real-device/TestFlight installation requires Apple signing credentials and a provisioning profile.
 
-1. Open https://github.com/srinivasbangalore/Intelligent-SMS-Assistant/actions
-2. Select **iOS build**.
-3. Open the newest run and wait for it to finish.
-4. A successful run should contain an artifact named `IntelligentSMSAssistant-simulator-app`. Download it to inspect the simulator build output.
-
-The simulator artifact is **not an installable iPhone IPA**. It is an unsigned app built for the iOS Simulator. GitHub's hosted Mac can compile the source, but signing for a real iPhone requires Apple signing credentials and a provisioning profile.
-
-If GitHub's macOS runner is unavailable or queued/cancelled, an alternative is Codemagic:
-- https://codemagic.io/
-- Native iOS build guide: https://docs.codemagic.io/yaml-quick-start/building-a-native-ios-app/
-
-Connect Codemagic to this GitHub repository and configure a native iOS workflow. Start with an unsigned simulator build. For a real-device/TestFlight build, follow its iOS signing guide and configure Apple Developer credentials:
-https://docs.codemagic.io/yaml-code-signing/signing-ios/
-
-Never put Apple signing certificates, provisioning profiles, App Store Connect private keys, backend bearer tokens, or OpenAI API keys in the repository.
+Codemagic is another hosted macOS option: https://codemagic.io/ and https://docs.codemagic.io/yaml-quick-start/building-a-native-ios-app/.
 
 ## 8. Connect the iPhone app to a backend
 
-The iPhone app intentionally accepts HTTPS server URLs only. The local development URL `http://127.0.0.1:8000` will not work in the iPhone app.
-
-Before connecting a real iPhone:
-1. Deploy the backend to a host that provides HTTPS.
-2. Configure unique, random bearer tokens for each participant in the hosting provider's secret/environment settings.
-3. Set `ASSISTANT_PREFERENCES_DB` to a durable storage location/volume.
-4. Keep `AI_PROVIDER=rules` initially.
-5. Enter the HTTPS backend URL and the participant's own token in the iPhone app.
-6. Load preferences and test with non-sensitive sample text first.
-
-Do not expose a development server directly to the public internet. Do not use real conversations until you have reviewed hosting access, logs, backups, retention, and the AI provider disclosure.
+The iPhone app intentionally accepts HTTPS server URLs only. Before connecting a real iPhone, deploy or securely expose the backend using HTTPS, configure unique participant bearer tokens, use durable storage for preferences, and test with non-sensitive sample text. Do not expose a development server directly to the public internet.
 
 ## What Windows cannot do
 
@@ -157,4 +122,4 @@ Do not expose a development server directly to the public internet. Do not use r
 - Sign an iOS app with Apple's Xcode signing toolchain.
 - Install a development build on an iPhone from an unsigned simulator artifact.
 
-Windows can still be your main development PC. GitHub Actions or Codemagic supplies the hosted macOS build machine. Apple signing and real-iPhone testing are the remaining Apple-specific steps.
+Windows can remain your main development PC. GitHub Actions or Codemagic supplies the hosted macOS build machine.
