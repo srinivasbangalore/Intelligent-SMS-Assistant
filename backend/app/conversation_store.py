@@ -43,7 +43,7 @@ def ingest_message(participant_id: str, conversation_id: str, sender: str, text:
         received = received.replace(tzinfo=timezone.utc)
     received_iso = received.astimezone(timezone.utc).isoformat()
     if source_message_id:
-        identity = "source:" + source_message_id
+        identity = "source:" + conversation_id + ":" + source_message_id
     else:
         # Stable on retries when the Shortcut supplies the same event timestamp.
         identity = "event:" + "|".join((conversation_id, sender, text, received_iso))
