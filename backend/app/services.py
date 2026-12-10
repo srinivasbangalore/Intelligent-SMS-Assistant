@@ -15,17 +15,17 @@ from .ai_provider import (
 logger = logging.getLogger(__name__)
 
 _SCHEDULING_TERMS = re.compile(
-    r"\\b(meet|meeting|schedule|available|availability|free|"
+    r"\b(meet|meeting|schedule|available|availability|free|"
     r"what time|when works|calendar|appointment|lunch|dinner|tomorrow|"
-    r"today|tonight|next week)\\b",
+    r"today|tonight|next week)\b",
     re.IGNORECASE,
 )
 _DATE_TIME_TERMS = re.compile(
-    r"\\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|"
+    r"\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|"
     r"friday|saturday|sunday|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|"
     r"apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|"
-    r"oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b|"
-    r"\\b\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)\\b|\\b\\d{1,2}/\\d{1,2}\\b",
+    r"oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|"
+    r"\b\d{1,2}(?::\d{2})?\s?(?:am|pm)\b|\b\d{1,2}/\d{1,2}\b",
     re.IGNORECASE,
 )
 
