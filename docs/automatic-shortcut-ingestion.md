@@ -2,11 +2,13 @@
 
 This is the first automatic-ingestion milestone for the existing Apple Messages app. It uses a Messages Personal Automation to send a message event to the assistant backend. It does **not** replace Messages, read the full Messages database, capture outgoing messages, or send replies.
 
-## Important iOS limitation
+## iOS 27.0.1 trigger behavior and limits
 
-Apple documents the Message trigger with two filters: **Sender** and **Message Contains**. It does not document a guaranteed unrestricted inbox subscription. A blank-filter automation may or may not be available on a particular iOS release. Test this before relying on it.
+Apple's iOS 27 Shortcuts guide documents Message triggers with **Sender** and **Message Contains** criteria, but does not promise an unrestricted all-message inbox subscription. A practical community-reported workaround is to change the trigger's Sender selector to **Message** and enter a single space in the contains field. That matches messages containing a space, which covers many ordinary texts, but it is **not universal**: one-word messages, many verification codes, and some short notifications may contain no space. Treat this as a coverage experiment, not a guarantee. Do not silently label it 'every message'.
 
-The Shortcut input must also be verified on the actual iPhone. Do not assume it contains a stable thread ID or sender metadata. If sender metadata is unavailable, assign a stable conversation ID and sender label in the automation; that can require one automation per sender. Group chats need their own stable conversation ID.
+The iOS 27 editor also moved automations into **Library → Automation** and adds the trigger as the first step of a shortcut. Test whether the trigger accepts no filters first. Then test the single-space fallback separately. Finally, inspect the actual trigger input on-device: do not assume it includes a stable thread ID or sender metadata. If sender metadata is not supplied, a catch-all shortcut cannot reliably assign messages to the right conversations; static per-contact IDs would require separate automations. Group chats need their own stable conversation ID.
+
+Apple confirms Message automations can run automatically and documents **Allow Running When Locked**, but individual actions may still need permissions.
 
 ## Data flow
 
@@ -75,15 +77,16 @@ First create a Shortcut named **Ingest Message**:
 
 The Shortcut token is a secret stored in the Shortcut definition. It is deliberately less powerful than the app token, but anyone who obtains it could submit messages as that participant until the operator rotates it. Do not share the Shortcut or screenshots containing its headers.
 
-## Attach it to a Message automation
+## Attach it to a Message automation (iOS 27.0.1)
 
-1. Open **Shortcuts** and create a Personal Automation.
-2. Choose the **Message** trigger.
-3. First test whether your iOS version permits a trigger with no Sender and no Message Contains filter. Do not use a fake phrase or a single space as a catch-all.
-4. If iOS requires a sender filter, select one test contact and create an automation for that sender. Set the matching conversation_id and sender values in the Shortcut. This is a limited pilot, not universal coverage.
-5. Choose **Run Shortcut** and select **Ingest Message**.
-6. If offered, turn off **Ask Before Running**. Also enable running while locked where the Shortcut's privacy settings allow it. Individual actions may still require permission.
-7. Send a test message from that contact and inspect the backend response / conversation history. Confirm the body and sender are correct before enabling real conversations.
+1. Open **Shortcuts → Library → Automation → +**. If the editor opens on a description screen, tap **Edit**.
+2. In the editor, choose **Automation → Communication → Message**. The Message trigger becomes the first step.
+3. First try leaving both criteria empty, if the UI permits it. Save and test with a normal sentence, a one-word message, and a verification code.
+4. If a blank trigger is not accepted, try the reported broad-match workaround: change the trigger selector from **Sender** to **Message**, then set **Message Contains** to one literal space. This catches messages with a space only. It will miss some one-word texts and codes, so it is not full coverage.
+5. Before posting anything to the backend, temporarily add **Quick Look** or **Show Result** for the trigger input. Send a test message and inspect what iOS actually supplies: message body, sender, and any other fields. Remove this inspection action after testing. Do not assume a sender or conversation identifier exists.
+6. Connect the trigger's actual message-content variable to the JSON text field in **Get Contents of URL**. On iOS 27, inspect the available **Automation Input** / **Shortcut Input** variables and select the one that Quick Look confirmed contains the message body. If sender is available, map it too. If it is not, use a separate sender-specific automation with a fixed conversation ID; do not pretend a static ID identifies all conversations.
+7. Set the automation to run without confirmation (**Confirm Before Run** off, if shown). In the shortcut's **Info → Privacy**, enable **Allow Running When Locked**. Some individual actions may still require permission.
+8. Send test messages from multiple contacts and from a number not saved in Contacts. Confirm the sender and conversation mapping in the backend before enabling broader use.
 
 ## Test the API
 
@@ -109,8 +112,8 @@ The API stores message text, sender labels, conversation IDs, and timestamps so 
 
 ## Acceptance test / known gaps
 
-- [ ] An automation with no sender/phrase filter is actually allowed by this iOS version.
-- [ ] The automation receives the real incoming message body.
+- [ ] A blank-filter Message trigger is accepted and fires for all test message types, or the exact limitations of the single-space fallback are documented.
+- [ ] The automation receives the real incoming message body and exposes sender metadata (or sender-specific automations are configured).
 - [ ] Sender and conversation identity are correctly assigned.
 - [ ] It runs automatically without a confirmation prompt.
 - [ ] It runs while the phone is locked if that is a requirement.
@@ -119,4 +122,4 @@ The API stores message text, sender labels, conversation IDs, and timestamps so 
 - [ ] The normal app token can read history; the Shortcut token cannot.
 - [ ] No reply is sent automatically.
 
-If the first test fails because iOS requires a filter, Apple Messages does not provide the universal automatic capture needed for the original every-conversation goal. We can still automate selected senders, but should not disguise that limitation. This prototype does not capture outgoing messages and cannot reconstruct a complete thread from Messages.
+If the blank trigger is rejected and the single-space workaround is used, the system will miss messages without spaces. If sender metadata is absent, it also cannot automatically separate arbitrary conversations. In either case this is a useful pilot, not universal capture. This prototype does not capture outgoing messages and cannot reconstruct a complete thread from Messages.
