@@ -75,7 +75,7 @@ From the `backend` directory, with the virtual environment active:
 python -m pytest -q
 ```
 
-The expanded suite currently passes 43 tests in GitHub Actions. Your local result should also show 43 passed when using the same commit and dependency versions. If it differs, copy the full error output before changing code.
+The expanded suite currently passes 45 tests in GitHub Actions. Your local result should also show 43 passed when using the same commit and dependency versions. If it differs, copy the full error output before changing code.
 
 ## 6. Run the API locally
 
