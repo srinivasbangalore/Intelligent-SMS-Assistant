@@ -33,3 +33,6 @@ jobs:
       - name: Run backend tests
         working-directory: backend
         run: python -m pytest -q
+      - name: Build backend Docker image
+        working-directory: backend
+        run: docker build --tag intelligent-sms-assistant:ci .
