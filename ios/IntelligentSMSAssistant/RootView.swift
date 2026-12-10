@@ -73,7 +73,10 @@ struct SettingsView: View {
                         .onChange(of: assistance) { _, enabled in
                             if !enabled {
                                 aiConsent = false
-                                Task { await model.updatePreferences(assistance: false, aiConsent: false) }
+                                Task {
+                                    await model.updatePreferences(assistance: false, aiConsent: false)
+                                    syncToggles()
+                                }
                             }
                         }
                     Toggle("Allow optional AI processing", isOn: $aiConsent)
