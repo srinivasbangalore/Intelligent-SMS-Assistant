@@ -6,7 +6,7 @@ This is the first automatic-ingestion milestone for the existing Apple Messages 
 
 Apple's iOS 27 Shortcuts guide documents Message triggers with **Sender** and **Message Contains** criteria, but does not promise an unrestricted all-message inbox subscription. A practical community-reported workaround is to change the trigger's Sender selector to **Message** and enter a single space in the contains field. That matches messages containing a space, which covers many ordinary texts, but it is **not universal**: one-word messages, many verification codes, and some short notifications may contain no space. Treat this as a coverage experiment, not a guarantee. Do not silently label it 'every message'.
 
-The iOS 27 editor also moved automations into **Library → Automation** and adds the trigger as the first step of a shortcut. Test whether the trigger accepts no filters first. Then test the single-space fallback separately. Finally, inspect the actual trigger input on-device: do not assume it includes a stable thread ID or sender metadata. If sender metadata is not supplied, a catch-all shortcut cannot reliably assign messages to the right conversations; static per-contact IDs would require separate automations. Group chats need their own stable conversation ID.
+The iOS 27 editor also moved automations into **Library → Automation** and adds the trigger as the first step of a shortcut. Test whether the trigger accepts no filters first. Then test the single-space fallback separately. Finally, inspect the actual trigger input on-device: do not assume it includes a stable thread ID or sender metadata. **Confirmed on the project owner's iOS 27.0.1 device:** the Message trigger fires when Message Contains is set to one literal space, and Quick Look exposes only the message body—not the sender/contact. Therefore a catch-all shortcut cannot reliably assign messages to the right conversations. Use a separate sender-filtered Personal Automation for each contact, with that contact's fixed sender label and conversation ID in its request body. Group chats need their own dedicated automation and stable conversation ID. This is a per-contact setup, not automatic discovery of every sender.
 
 Apple confirms Message automations can run automatically and documents **Allow Running When Locked**, but individual actions may still need permissions.
 
@@ -83,8 +83,8 @@ The Shortcut token is a secret stored in the Shortcut definition. It is delibera
 2. In the editor, choose **Automation → Communication → Message**. The Message trigger becomes the first step.
 3. First try leaving both criteria empty, if the UI permits it. Save and test with a normal sentence, a one-word message, and a verification code.
 4. If a blank trigger is not accepted, try the reported broad-match workaround: change the trigger selector from **Sender** to **Message**, then set **Message Contains** to one literal space. This catches messages with a space only. It will miss some one-word texts and codes, so it is not full coverage.
-5. Before posting anything to the backend, temporarily add **Quick Look** or **Show Result** for the trigger input. Send a test message and inspect what iOS actually supplies: message body, sender, and any other fields. Remove this inspection action after testing. Do not assume a sender or conversation identifier exists.
-6. Connect the trigger's actual message-content variable to the JSON text field in **Get Contents of URL**. On iOS 27, inspect the available **Automation Input** / **Shortcut Input** variables and select the one that Quick Look confirmed contains the message body. If sender is available, map it too. If it is not, use a separate sender-specific automation with a fixed conversation ID; do not pretend a static ID identifies all conversations.
+5. On the project owner's device, **Quick Look confirmed that the trigger input contains only the message body; sender/contact metadata is absent**. Do not map a guessed sender or conversation identifier.
+6. Create one sender-filtered Personal Automation per contact you want to ingest. In each automation, set **Sender** to that exact contact and use a fixed `sender` label and `conversation_id` for that contact in the POST JSON body. Map the trigger's message-body variable (the one verified by Quick Look) to `text`. Use a distinct conversation ID for every group chat as well. This duplicates a small amount of configuration, but prevents messages from different people being mixed together. A single catch-all automation cannot provide correct sender attribution with the currently observed input.
 7. Set the automation to run without confirmation (**Confirm Before Run** off, if shown). In the shortcut's **Info → Privacy**, enable **Allow Running When Locked**. Some individual actions may still require permission.
 8. Send test messages from multiple contacts and from a number not saved in Contacts. Confirm the sender and conversation mapping in the backend before enabling broader use.
 
@@ -113,7 +113,9 @@ The API stores message text, sender labels, conversation IDs, and timestamps so 
 ## Acceptance test / known gaps
 
 - [ ] A blank-filter Message trigger is accepted and fires for all test message types, or the exact limitations of the single-space fallback are documented.
-- [ ] The automation receives the real incoming message body and exposes sender metadata (or sender-specific automations are configured).
+- [x] The automation receives the real incoming message body.
+- [x] Device test confirms sender metadata is not exposed in Quick Look.
+- [ ] Sender-filtered automations with fixed sender labels and conversation IDs are configured for each contact to be ingested.
 - [ ] Sender and conversation identity are correctly assigned.
 - [ ] It runs automatically without a confirmation prompt.
 - [ ] It runs while the phone is locked if that is a requirement.
@@ -122,7 +124,7 @@ The API stores message text, sender labels, conversation IDs, and timestamps so 
 - [ ] The normal app token can read history; the Shortcut token cannot.
 - [ ] No reply is sent automatically.
 
-If the blank trigger is rejected and the single-space workaround is used, the system will miss messages without spaces. If sender metadata is absent, it also cannot automatically separate arbitrary conversations. In either case this is a useful pilot, not universal capture. This prototype does not capture outgoing messages and cannot reconstruct a complete thread from Messages.
+The tested single-space workaround will miss messages without spaces. Because the tested trigger input exposes only message text, each contact requires a sender-filtered automation with a fixed identity. This is a useful pilot, not universal capture. This prototype does not capture outgoing messages and cannot reconstruct a complete thread from Messages.
 
 
 ## Delete stored message data
