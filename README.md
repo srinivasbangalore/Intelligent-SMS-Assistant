@@ -34,7 +34,7 @@ export ASSISTANT_API_TOKENS='{"alice":"replace-with-a-long-random-token","bob":"
 uvicorn app.main:app --reload
 ```
 
-The API is then available at `http://127.0.0.1:8000`; interactive docs are at `/docs`.
+The API is available at `http://127.0.0.1:8000`; interactive docs are at `/docs`.
 
 Run tests from the `backend` directory:
 
@@ -65,25 +65,66 @@ Content-Type: application/json
 }
 ```
 
-AI processing is a separate, optional permission. Only after reviewing the AI disclosure below should a participant set `ai_processing_consent` to `true`. Disabling assistance requires AI consent to be false and blocks all analysis, calendar-context, suggestions, and feedback routes for that participant. Preferences are isolated by participant ID and stored in SQLite.
+AI processing is a separate, optional permission. Only after reviewing the AI disclosure below should a participant set `ai_processing_consent` to `true`. Disabling assistance requires AI consent to be false and blocks all protected assistance routes for that participant. Preferences are isolated by participant ID and stored in SQLite.
 
 The current consent version is `privacy-v1`. If the disclosure changes, increment the server's `CONSENT_VERSION` and require participants to review the new wording before opting in again.
 
-### Optional AI provider
+### Choose an AI provider
 
-AI is **off by default**. The default `AI_PROVIDER=rules` mode uses deterministic local heuristics and makes no AI-provider request.
+AI is **off by default**. Set one provider on the backend host:
 
-To enable OpenAI on the server:
+| `AI_PROVIDER` | Behavior | Credential |
+|---|---|---|
+| `rules` | Deterministic local rules; no model request | None |
+| `anthropic` | Claude through Anthropic Messages API | `ANTHROPIC_API_KEY` |
+| `openai` | OpenAI Responses API | `OPENAI_API_KEY` |
+| `local` | Qwen or another model through a local OpenAI-compatible server | Usually none |
 
-```bash
-export AI_PROVIDER=openai
-export OPENAI_API_KEY='your-server-side-api-key'
-export OPENAI_MODEL='gpt-4.1-mini'
+The participant's `ai_processing_consent` must also be true before any message excerpt is sent to a model. Provider failure falls back to local deterministic rules.
+
+#### Claude / Anthropic
+
+A Claude Pro subscription gives access to Claude's consumer app, **not automatically to Anthropic API usage**. Create a separate API key in the Anthropic Console and configure API billing there. Do not enter your Claude account password or reuse your consumer login cookie.
+
+PowerShell example:
+
+```powershell
+$env:AI_PROVIDER = "anthropic"
+$env:ANTHROPIC_API_KEY = "YOUR_ANTHROPIC_API_KEY"
+$env:ANTHROPIC_MODEL = "claude-sonnet-4-5-20250929"
 ```
 
-A participant's `ai_processing_consent` must also be true before any excerpt is sent to the OpenAI Responses API. When enabled, the submitted message excerpt, selected tone, and coarse availability (if supplied) are sent to OpenAI to produce structured analysis or draft replies. Obtain informed consent before enabling this, and review the provider's current data controls and terms. Keep the API key on the server; never put it in an iPhone Shortcut or app bundle. If the provider fails or returns invalid data, the service falls back to local rules. The feature does not intentionally log or persist message content.
+#### Local Qwen on your Windows PC
 
-**AI disclosure for participants:** "If I enable AI processing, the message excerpt I submit, plus the tone and coarse availability I provide, may be sent to the configured AI provider to generate analysis or reply suggestions. My calendar events are not uploaded. I can withdraw this permission by turning AI processing consent off or disabling assistance. Suggestions are drafts and are never sent automatically."
+Run Qwen using either llama.cpp's OpenAI-compatible server or Ollama's OpenAI-compatible endpoint. The backend sends requests to `LOCAL_LLM_BASE_URL + /chat/completions`.
+
+**llama.cpp server example** (the model file and launch options depend on the Qwen quantization you downloaded):
+
+```powershell
+llama-server.exe -m "C:\models\your-qwen-model.gguf" --host 127.0.0.1 --port 8080
+```
+
+Then, in a second PowerShell window where you run the backend:
+
+```powershell
+$env:AI_PROVIDER = "local"
+$env:LOCAL_LLM_BASE_URL = "http://127.0.0.1:8080/v1"
+$env:LOCAL_LLM_MODEL = "Qwen2.5-7B-Instruct"
+$env:LOCAL_LLM_API_KEY = ""
+python -m uvicorn app.main:app --reload
+```
+
+Use the model name/alias that your local server actually advertises. If you use Ollama's OpenAI-compatible API instead, a typical base URL is `http://127.0.0.1:11434/v1`; set `LOCAL_LLM_MODEL` to the exact installed model tag, for example `qwen2.5:7b`.
+
+**Important network boundary:** `127.0.0.1` means the machine running the FastAPI backend. If the backend is deployed in the cloud, it will point to the cloud server—not your Windows PC. To keep Qwen local, run the backend on your PC, or deliberately set up a private authenticated network connection. Do not expose llama.cpp or Ollama directly to the public internet. The iPhone app currently requires an HTTPS backend URL; a local Windows backend therefore needs a secure HTTPS/private-network arrangement before the phone can connect to it.
+
+#### Privacy and participant disclosure
+
+When a cloud provider (Anthropic or OpenAI) is selected, submitted message excerpts and relevant request context are transmitted to that provider. With the local provider, requests go to the configured local model server; they stay on the PC only if the backend and model server are actually running there and no external proxy/forwarding is configured. Calendar event details are never sent; only coarse availability may be included.
+
+**AI disclosure for participants:** "If I enable AI processing, the message excerpt I submit, plus the tone and coarse availability I provide, may be sent to the configured AI provider to generate analysis or reply suggestions. With a local model, the excerpt is sent to the configured local model server. My calendar events are not uploaded. I can withdraw this permission by turning AI processing consent off or disabling assistance. Suggestions are drafts and are never sent automatically."
+
+Keep all API keys on the backend host, never in an iPhone Shortcut, app bundle, or Git commit. Review provider terms and data controls before using real conversations. This project does not intentionally log or persist message content in the provider adapter.
 
 ### API endpoints
 
@@ -99,7 +140,7 @@ All `/v1` endpoints require an individual participant bearer token.
 
 ### Persistence and deployment note
 
-Set `ASSISTANT_PREFERENCES_DB` to a durable, access-controlled SQLite file path in production. If running in Docker, mount a persistent volume for the database directory; otherwise preferences may be lost when the container is replaced. Protect the database file and backups because they contain participant consent settings. Use HTTPS, a secrets manager for bearer tokens and the OpenAI key, and an authenticated administrative process for token rotation. This prototype does not yet provide self-service token revocation or account deletion.
+Set `ASSISTANT_PREFERENCES_DB` to a durable, access-controlled SQLite file path in production. If running in Docker, mount a persistent volume for the database directory; otherwise preferences may be lost when the container is replaced. Protect the database file and backups because they contain participant consent settings. Use HTTPS and a secrets manager for bearer tokens and provider keys. This prototype does not yet provide self-service token revocation or account deletion.
 
 ## Develop from a Windows PC
 
@@ -122,7 +163,7 @@ iOS does not provide a general-purpose API for silently reading all SMS/iMessage
 - [x] Initial FastAPI service and v1 route scaffolding
 - [x] Per-participant bearer-token authentication
 - [x] Persistent per-participant assistance opt-in and separate AI consent controls
-- [x] Configurable AI provider with local fallback and consent gating
+- [x] Configurable AI providers with local fallback and consent gating
 - [x] Document a consent-based iOS Shortcuts prototype flow (real-device validation remains outstanding)
 - [x] Add native SwiftUI iPhone client source and project configuration (Xcode/device validation outstanding)
 - [ ] Self-service token revocation and account deletion
