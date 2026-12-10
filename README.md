@@ -96,25 +96,27 @@ $env:ANTHROPIC_MODEL = "claude-sonnet-4-5-20250929"
 
 #### Local Qwen on your Windows PC
 
-Run Qwen using either llama.cpp's OpenAI-compatible server or Ollama's OpenAI-compatible endpoint. The backend sends requests to `LOCAL_LLM_BASE_URL + /chat/completions`.
+Run Qwen through Ollama's OpenAI-compatible endpoint. The backend sends requests to `LOCAL_LLM_BASE_URL + /chat/completions`.
 
-**llama.cpp server example** (the model file and launch options depend on the Qwen quantization you downloaded):
+**Pull and run a Qwen model** in PowerShell (choose a model tag and size your PC can handle):
 
 ```powershell
-llama-server.exe -m "C:\models\your-qwen-model.gguf" --host 127.0.0.1 --port 8080
+ollama list
+ollama pull qwen2.5:7b
+ollama run qwen2.5:7b
 ```
 
-Then, in a second PowerShell window where you run the backend:
+Exit the interactive chat with `/bye`. Ollama normally runs its local API in the background on port 11434. In a PowerShell window where you run the backend:
 
 ```powershell
 $env:AI_PROVIDER = "local"
-$env:LOCAL_LLM_BASE_URL = "http://127.0.0.1:8080/v1"
-$env:LOCAL_LLM_MODEL = "Qwen2.5-7B-Instruct"
+$env:LOCAL_LLM_BASE_URL = "http://127.0.0.1:11434/v1"
+$env:LOCAL_LLM_MODEL = "qwen2.5:7b"
 $env:LOCAL_LLM_API_KEY = ""
 python -m uvicorn app.main:app --reload
 ```
 
-Use the model name/alias that your local server actually advertises. If you use Ollama's OpenAI-compatible API instead, a typical base URL is `http://127.0.0.1:11434/v1`; set `LOCAL_LLM_MODEL` to the exact installed model tag, for example `qwen2.5:7b`.
+Use the exact model tag shown by `ollama list`. Ollama's OpenAI-compatible API supports chat completions and JSON mode.
 
 **Important network boundary:** `127.0.0.1` means the machine running the FastAPI backend. If the backend is deployed in the cloud, it will point to the cloud server—not your Windows PC. To keep Qwen local, run the backend on your PC, or deliberately set up a private authenticated network connection. Do not expose llama.cpp or Ollama directly to the public internet. The iPhone app currently requires an HTTPS backend URL; a local Windows backend therefore needs a secure HTTPS/private-network arrangement before the phone can connect to it.
 
