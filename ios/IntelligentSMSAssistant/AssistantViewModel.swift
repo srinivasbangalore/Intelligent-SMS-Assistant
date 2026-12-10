@@ -91,7 +91,13 @@ enum TokenVault {
 
 @MainActor
 final class AssistantViewModel: ObservableObject {
-    @AppStorage("assistant.serverURL") var serverURL = ""
+    @Published var serverURL: String {
+        didSet { UserDefaults.standard.set(serverURL, forKey: "assistant.serverURL") }
+    }
+
+    init() {
+        serverURL = UserDefaults.standard.string(forKey: "assistant.serverURL") ?? ""
+    }
     @Published var preferences: ParticipantPreferences?
     @Published var suggestions: [String] = []
     @Published var isBusy = false
