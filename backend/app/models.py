@@ -1,6 +1,7 @@
 """Strict request and response models for the v1 API."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -92,3 +93,55 @@ class PreferencesResponse(StrictModel):
     ai_processing_consent: bool
     consent_version: str | None = None
     updated_at: str | None = None
+
+
+class MessageIngestRequest(StrictModel):
+    conversation_id: str = Field(min_length=1, max_length=128)
+    sender: str = Field(min_length=1, max_length=256)
+    text: str = Field(min_length=1, max_length=5_000)
+    received_at: datetime | None = None
+    source_message_id: str | None = Field(default=None, max_length=128)
+
+    @field_validator("conversation_id", "sender", "text")
+    @classmethod
+    def values_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("value must not be blank")
+        return value
+
+
+class MessageIngestResponse(StrictModel):
+    accepted: Literal[True] = True
+    duplicate: bool
+    message_id: int
+    conversation_id: str
+    received_at: datetime
+    scheduling_intent: bool
+    detected_date_or_time: bool
+    needs_clarification: bool
+    summary: str
+
+
+class ConversationSummary(StrictModel):
+    conversation_id: str
+    last_message_at: datetime
+    message_count: int
+    last_sender: str
+    last_message_preview: str
+
+
+class ConversationListResponse(StrictModel):
+    conversations: list[ConversationSummary]
+
+
+class ConversationMessage(StrictModel):
+    message_id: int
+    sender: str
+    text: str
+    received_at: datetime
+
+
+class ConversationMessagesResponse(StrictModel):
+    conversation_id: str
+    messages: list[ConversationMessage]
