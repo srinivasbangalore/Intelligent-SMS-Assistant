@@ -92,7 +92,14 @@ enum TokenVault {
 @MainActor
 final class AssistantViewModel: ObservableObject {
     @Published var serverURL: String {
-        didSet { UserDefaults.standard.set(serverURL, forKey: "assistant.serverURL") }
+        didSet {
+            UserDefaults.standard.set(serverURL, forKey: "assistant.serverURL")
+            if oldValue != serverURL {
+                preferences = nil
+                suggestions = []
+                isConnected = false
+            }
+        }
     }
 
     init() {
@@ -116,6 +123,9 @@ final class AssistantViewModel: ObservableObject {
     func saveToken(_ token: String) {
         do {
             try TokenVault.save(token.trimmingCharacters(in: .whitespacesAndNewlines))
+            preferences = nil
+            suggestions = []
+            isConnected = false
             statusMessage = "Token saved securely on this iPhone."
             errorMessage = nil
         } catch { errorMessage = error.localizedDescription }
