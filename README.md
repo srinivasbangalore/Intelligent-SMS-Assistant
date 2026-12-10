@@ -12,7 +12,7 @@ An iPhone-first, consent-based assistant that analyzes SMS conversations and off
 
 ## Backend status
 
-The first FastAPI API milestone is committed under `backend/`. It includes bearer-token participant authentication, message scheduling heuristics, coarse calendar context, editable reply starters, feedback endpoint scaffolding, a Dockerfile, and initial API tests.
+The FastAPI backend includes participant bearer-token authentication, message analysis, coarse calendar context, editable reply suggestions, feedback endpoint scaffolding, a Dockerfile, and API tests. Message analysis and reply drafting can use either deterministic local rules or an explicitly enabled OpenAI provider.
 
 ### Run locally
 
@@ -41,6 +41,20 @@ Run tests from the `backend` directory:
 pytest -q
 ```
 
+### Optional AI provider
+
+AI is **off by default**. The default `AI_PROVIDER=rules` mode uses deterministic local heuristics and makes no AI-provider request.
+
+To enable OpenAI, set these server-side environment variables:
+
+```bash
+export AI_PROVIDER=openai
+export OPENAI_API_KEY='your-server-side-api-key'
+export OPENAI_MODEL='gpt-4.1-mini'
+```
+
+When enabled, the backend sends the submitted message excerpt, selected tone, and coarse availability (if supplied) to the OpenAI Responses API to produce structured analysis or draft replies. Do this only after informing each participant and obtaining their opt-in. Review the provider's current data controls and terms before production use. Keep the API key on the server; never place it in an iPhone Shortcut or app bundle. If the provider is unavailable or returns invalid data, the service falls back to local rules. No message content is intentionally logged or persisted by this feature.
+
 ### API endpoints
 
 All `/v1` endpoints require an individual participant bearer token.
@@ -60,7 +74,7 @@ curl -H "Authorization: Bearer $TOKEN" \
   http://127.0.0.1:8000/v1/messages/analyze
 ```
 
-The initial analysis and reply suggestions use simple deterministic rules, not an external AI model. Feedback is accepted but is not persisted yet. Calendar context is not stored; only the supplied coarse availability is echoed in the response.
+Feedback is accepted but is not persisted yet. Calendar context is not stored; only the supplied coarse availability is used for the current response.
 
 ## iPhone Shortcuts prototype guide
 
@@ -77,6 +91,6 @@ iOS does not provide a general-purpose API for silently reading all SMS/iMessage
 - [x] Initial API tests and Dockerfile
 - [ ] Execute tests in CI and add coverage for edge cases
 - [ ] Persist opt-in profiles and feedback safely
-- [ ] Add a configurable AI provider for richer analysis and suggestions
+- [x] Add an optional AI provider for richer analysis and suggestions (provider credentials and participant opt-in required)
 - [x] Document a consent-based iOS Shortcuts prototype flow (real-device validation remains outstanding)
 - [ ] Add deployment and operational security guidance
