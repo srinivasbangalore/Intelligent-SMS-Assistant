@@ -36,3 +36,43 @@ jobs:
       - name: Build backend Docker image
         working-directory: backend
         run: docker build --tag intelligent-sms-assistant:ci .
+      - name: Smoke-test container API and consent flow
+        working-directory: backend
+        env:
+          TEST_TOKEN: "ci-smoke-token-0123456789-abcdefghijklmnopqrstuvwxyz"
+        run: |
+          mkdir -p "$RUNNER_TEMP/assistant-data"
+          docker run -d --name assistant-ci -p 8000:8000 \
+            -e "ASSISTANT_API_TOKENS={\"ci\":\"$TEST_TOKEN\"}" \
+            -e ASSISTANT_PREFERENCES_DB=/data/preferences.sqlite3 \
+            -v "$RUNNER_TEMP/assistant-data:/data" \
+            intelligent-sms-assistant:ci
+          trap 'docker rm -f assistant-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/v1/preferences \
+            -H "Authorization: Bearer $TEST_TOKEN" \
+            | python -c 'import json,sys; p=json.load(sys.stdin); assert p["assistance_enabled"] is False and p["ai_processing_consent"] is False'
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            http://127.0.0.1:8000/v1/suggestions/generate \
+            -H "Authorization: Bearer $TEST_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"incoming_message":"Can we meet tomorrow?"}')
+          test "$status" = "403"
+          curl -fsS -X PUT http://127.0.0.1:8000/v1/preferences \
+            -H "Authorization: Bearer $TEST_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"assistance_enabled":true,"ai_processing_consent":false,"consent_version":"privacy-v1"}' >/dev/null
+          curl -fsS -X POST http://127.0.0.1:8000/v1/suggestions/generate \
+            -H "Authorization: Bearer $TEST_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"incoming_message":"Can we meet tomorrow?","availability":"unknown","tone":"friendly"}' \
+            | python -c 'import json,sys; d=json.load(sys.stdin); assert d["requires_user_review"] is True and len(d["suggestions"]) > 0'
+          curl -fsS -X PUT http://127.0.0.1:8000/v1/preferences \
+            -H "Authorization: Bearer $TEST_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"assistance_enabled":false,"ai_processing_consent":false,"consent_version":"privacy-v1"}' >/dev/null
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            http://127.0.0.1:8000/v1/suggestions/generate \
+            -H "Authorization: Bearer $TEST_TOKEN" -H 'Content-Type: application/json' \
+            -d '{"incoming_message":"Can we meet tomorrow?"}')
+          test "$status" = "403"
