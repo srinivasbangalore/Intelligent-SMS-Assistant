@@ -101,7 +101,7 @@ All `/v1` endpoints require an individual participant bearer token.
 
 Set `ASSISTANT_PREFERENCES_DB` to a durable, access-controlled SQLite file path in production. If running in Docker, mount a persistent volume for the database directory; otherwise preferences may be lost when the container is replaced. Protect the database file and backups because they contain participant consent settings. Use HTTPS, a secrets manager for bearer tokens and the OpenAI key, and an authenticated administrative process for token rotation. This prototype does not yet provide self-service token revocation or account deletion.
 
-## iPhone Shortcuts prototype guide
+## Native iPhone app (Step 6)\n\nA SwiftUI iOS 17+ client is available in [`ios/`](ios/README.md). It includes participant settings, Keychain token storage, consent controls, and private reply-draft suggestions. Generate the Xcode project with XcodeGen and build on macOS; signing and real-device validation are still required. The app does not read Apple Messages or send messages.\n\n## iPhone Shortcuts prototype guide
 
 See [docs/ios-shortcuts-setup.md](docs/ios-shortcuts-setup.md) for instructions to configure participant consent and build a private, consent-based "Suggest a reply" Shortcut. This is a manual configuration guide, not an installable Shortcut export; validate behavior on the target iOS version.
 
@@ -115,7 +115,7 @@ iOS does not provide a general-purpose API for silently reading all SMS/iMessage
 - [x] Per-participant bearer-token authentication
 - [x] Persistent per-participant assistance opt-in and separate AI consent controls
 - [x] Configurable AI provider with local fallback and consent gating
-- [x] Document a consent-based iOS Shortcuts prototype flow (real-device validation remains outstanding)
+- [x] Document a consent-based iOS Shortcuts prototype flow (real-device validation remains outstanding)\n- [x] Add native SwiftUI iPhone client source and project configuration (Xcode/device validation outstanding)
 - [ ] Self-service token revocation and account deletion
 - [ ] Persist feedback safely with retention controls
 - [ ] Execute tests in CI and add coverage for deployment and operational edge cases
