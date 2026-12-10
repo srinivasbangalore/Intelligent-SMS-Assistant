@@ -47,9 +47,9 @@ def _rule_analysis(text: str) -> tuple[bool, bool, bool, str]:
     return scheduling, date_time, clarification, summary
 
 
-def analyze_message(text: str) -> tuple[bool, bool, bool, str]:
+def analyze_message(text: str, allow_ai: bool = False) -> tuple[bool, bool, bool, str]:
     """Analyze an excerpt; use transparent rules unless AI is explicitly enabled."""
-    if _use_ai():
+    if allow_ai and _use_ai():
         try:
             result = request_structured(
                 "Analyze the message for scheduling intent and date/time references. "
@@ -92,9 +92,9 @@ def _rule_suggestions(message: str, availability: str, tone: str) -> list[str]:
     return [core, "Thanks for checking with me. Could you share a couple of possible times?"]
 
 
-def build_suggestions(message: str, availability: str, tone: str) -> list[str]:
+def build_suggestions(message: str, availability: str, tone: str, allow_ai: bool = False) -> list[str]:
     """Generate editable suggestions; AI output is validated and never sent."""
-    if _use_ai():
+    if allow_ai and _use_ai():
         try:
             result = request_structured(
                 "Draft up to three concise, natural reply suggestions for the message. "
