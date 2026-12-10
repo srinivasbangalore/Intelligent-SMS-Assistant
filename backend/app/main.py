@@ -24,7 +24,7 @@ from .models import (
     SuggestionResponse,
 )
 from .preferences import get_preferences, set_preferences
-from .conversation_store import ingest_message, list_conversations, list_messages, recent_messages
+from .conversation_store import (\n    ingest_message, list_conversations, list_messages, recent_messages,\n    delete_conversation, delete_all_messages,\n)
 from .security import current_participant, current_shortcut_participant
 from .services import analyze_message, analyze_conversation, build_suggestions
 
