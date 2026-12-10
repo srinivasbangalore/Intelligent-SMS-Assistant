@@ -5,20 +5,14 @@ import logging
 import os
 import re
 
-from .ai_provider import (
-    AIProviderError,
-    ANALYSIS_SCHEMA,
-    SUGGESTIONS_SCHEMA,
-    request_structured,
-)
+from .ai_provider import AIProviderError, ANALYSIS_SCHEMA, SUGGESTIONS_SCHEMA, request_structured
 
 logger = logging.getLogger(__name__)
 
 _SCHEDULING_TERMS = re.compile(
     r"\b(meet|meeting|schedule|available|availability|free|"
     r"what time|when works|calendar|appointment|lunch|dinner|tomorrow|"
-    r"today|tonight|next week)\b",
-    re.IGNORECASE,
+    r"today|tonight|next week)\b", re.IGNORECASE,
 )
 _DATE_TIME_TERMS = re.compile(
     r"\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|"
@@ -31,7 +25,9 @@ _DATE_TIME_TERMS = re.compile(
 
 
 def _use_ai() -> bool:
-    return os.getenv("AI_PROVIDER", "rules").strip().lower() == "openai"
+    return os.getenv("AI_PROVIDER", "rules").strip().lower() in {
+        "openai", "anthropic", "claude", "local", "qwen", "llama"
+    }
 
 
 def _rule_analysis(text: str) -> tuple[bool, bool, bool, str]:
@@ -54,14 +50,11 @@ def analyze_message(text: str, allow_ai: bool = False) -> tuple[bool, bool, bool
             result = request_structured(
                 "Analyze the message for scheduling intent and date/time references. "
                 "Set needs_clarification when scheduling details are insufficient.",
-                {"message_excerpt": text},
-                ANALYSIS_SCHEMA,
+                {"message_excerpt": text}, ANALYSIS_SCHEMA,
             )
             fields = (
-                result.get("scheduling_intent"),
-                result.get("detected_date_or_time"),
-                result.get("needs_clarification"),
-                result.get("summary"),
+                result.get("scheduling_intent"), result.get("detected_date_or_time"),
+                result.get("needs_clarification"), result.get("summary"),
             )
             if (type(fields[0]) is bool and type(fields[1]) is bool
                     and type(fields[2]) is bool and isinstance(fields[3], str)
@@ -81,14 +74,12 @@ def _rule_suggestions(message: str, availability: str, tone: str) -> list[str]:
         core = "I’m not available then. Could we find another time?"
     else:
         core = "Let me check my schedule and get back to you."
-
     if tone == "professional":
         core = core.replace("That time could work for me.", "That time may work for me.")
         core = core.replace("I’m not available then.", "Unfortunately, I’m unavailable then.")
     elif tone == "neutral":
         core = core.replace("That time could work for me.", "That may work.")
         core = core.replace("Let me check my schedule and get back to you.", "I’ll check my schedule and reply.")
-
     return [core, "Thanks for checking with me. Could you share a couple of possible times?"]
 
 
