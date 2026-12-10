@@ -138,12 +138,14 @@ def test_suggestion_ai_call_is_blocked_without_ai_consent(api, monkeypatch):
 
 
 def test_ai_provider_missing_key_fails_without_network(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with pytest.raises(AIProviderError, match="not configured"):
         request_structured("task", {"message": "private"}, {"type": "object"})
 
 
 def test_ai_provider_parses_responses_api_and_sends_expected_privacy_prompt(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "test-secret")
     captured = {}
 
@@ -172,6 +174,7 @@ def test_ai_provider_parses_responses_api_and_sends_expected_privacy_prompt(monk
 
 
 def test_ai_provider_rejects_non_json_output(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
     monkeypatch.setenv("OPENAI_API_KEY", "test-secret")
 
     class FakeResponse:
@@ -236,3 +239,64 @@ def test_calendar_context_accepts_only_one_coarse_value(api):
     })
     assert leaked.status_code == 422
     assert "oncology appointment" not in leaked.text
+
+
+
+def test_anthropic_provider_uses_messages_api_tool_schema(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "anthropic-test-key")
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"content": [{"type": "tool_use",
+                "name": "return_message_assistant_result", "input": {"ok": True}}]}
+
+    def fake_post(url, headers, json, timeout):
+        captured.update(url=url, headers=headers, body=json)
+        return FakeResponse()
+
+    monkeypatch.setattr("app.ai_provider.httpx.post", fake_post)
+    result = request_structured("test task", {"message_excerpt": "private"}, {
+        "type": "object", "properties": {"ok": {"type": "boolean"}},
+        "required": ["ok"], "additionalProperties": False,
+    })
+    assert result == {"ok": True}
+    assert captured["url"] == "https://api.anthropic.com/v1/messages"
+    assert captured["headers"]["x-api-key"] == "anthropic-test-key"
+    assert captured["body"]["tool_choice"]["type"] == "tool"
+
+
+def test_local_qwen_provider_uses_openai_compatible_endpoint(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "local")
+    monkeypatch.setenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:8080/v1")
+    monkeypatch.setenv("LOCAL_LLM_MODEL", "qwen-test")
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+        def json(self):
+            return {"choices": [{"message": {"content": '{"ok": true}'}}]}
+
+    def fake_post(url, headers, json, timeout):
+        captured.update(url=url, headers=headers, body=json)
+        return FakeResponse()
+
+    monkeypatch.setattr("app.ai_provider.httpx.post", fake_post)
+    result = request_structured("test task", {"message_excerpt": "private"}, {
+        "type": "object", "properties": {"ok": {"type": "boolean"}},
+        "required": ["ok"], "additionalProperties": False,
+    })
+    assert result == {"ok": True}
+    assert captured["url"] == "http://127.0.0.1:8080/v1/chat/completions"
+    assert captured["body"]["model"] == "qwen-test"
+    assert captured["body"]["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "claude", "local", "qwen", "llama"])
+def test_service_ai_switch_recognizes_configured_provider(monkeypatch, provider):
+    monkeypatch.setenv("AI_PROVIDER", provider)
+    assert services._use_ai() is True
