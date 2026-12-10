@@ -129,8 +129,8 @@ final class AssistantViewModel: ObservableObject {
         statusMessage = "Token removed from this iPhone."
     }
 
-    private func request<T: Decodable, Body: Encodable>(
-        path: String, method: String, body: Body? = nil, response: T.Type
+    private func perform<T: Decodable>(
+        path: String, method: String, body: Data?, response: T.Type
     ) async throws -> T {
         guard let baseURL, let token = TokenVault.read(), !token.isEmpty else {
             if !hasToken { throw AssistantError.missingToken }
@@ -140,11 +140,11 @@ final class AssistantViewModel: ObservableObject {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 25
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \\(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(body)
+            request.httpBody = body
         }
         let (data, result) = try await URLSession.shared.data(for: request)
         guard let http = result as? HTTPURLResponse else {
@@ -152,17 +152,29 @@ final class AssistantViewModel: ObservableObject {
         }
         guard (200..<300).contains(http.statusCode) else {
             let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
-            throw AssistantError.server(detail ?? "Server request failed (HTTP \(http.statusCode)).")
+            throw AssistantError.server(detail ?? "Server request failed (HTTP \\(http.statusCode)).")
         }
         return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private func get<T: Decodable>(path: String, response: T.Type) async throws -> T {
+        try await perform(path: path, method: "GET", body: nil, response: response)
+    }
+
+    private func send<T: Decodable, Body: Encodable>(
+        path: String, method: String, body: Body, response: T.Type
+    ) async throws -> T {
+        try await perform(
+            path: path, method: method, body: try JSONEncoder().encode(body), response: response
+        )
     }
 
     func refreshPreferences() async {
         isBusy = true
         defer { isBusy = false }
         do {
-            let value: ParticipantPreferences = try await request(
-                path: "/v1/preferences", method: "GET", response: ParticipantPreferences.self
+            let value: ParticipantPreferences = try await get(
+                path: "/v1/preferences", response: ParticipantPreferences.self
             )
             preferences = value
             isConnected = true
@@ -182,7 +194,7 @@ final class AssistantViewModel: ObservableObject {
                 ai_processing_consent: assistance && aiConsent,
                 consent_version: "privacy-v1"
             )
-            let value: ParticipantPreferences = try await request(
+            let value: ParticipantPreferences = try await send(
                 path: "/v1/preferences", method: "PUT", body: body,
                 response: ParticipantPreferences.self
             )
@@ -203,7 +215,7 @@ final class AssistantViewModel: ObservableObject {
             let body = SuggestionPayload(
                 incoming_message: message, availability: availability, tone: tone
             )
-            let value: SuggestionResult = try await request(
+            let value: SuggestionResult = try await send(
                 path: "/v1/suggestions/generate", method: "POST", body: body,
                 response: SuggestionResult.self
             )
