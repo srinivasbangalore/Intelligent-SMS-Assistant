@@ -11,6 +11,12 @@ from .models import (
     FeedbackRequest,
     FeedbackResponse,
     MessageAnalyzeRequest,
+    MessageIngestRequest,
+    MessageIngestResponse,
+    ConversationListResponse,
+    ConversationSummary,
+    ConversationMessagesResponse,
+    ConversationMessage,
     MessageAnalyzeResponse,
     PreferencesResponse,
     PreferencesUpdateRequest,
@@ -18,8 +24,9 @@ from .models import (
     SuggestionResponse,
 )
 from .preferences import get_preferences, set_preferences
-from .security import current_participant
-from .services import analyze_message, build_suggestions
+from .conversation_store import ingest_message, list_conversations, list_messages, recent_messages
+from .security import current_participant, current_shortcut_participant
+from .services import analyze_message, analyze_conversation, build_suggestions
 
 CONSENT_VERSION = "privacy-v1"
 
@@ -91,6 +98,58 @@ def update_preferences(
         consent_version=request.consent_version,
     )
     return PreferencesResponse(participant_id=participant_id, **saved)
+
+
+
+@app.post("/v1/ingest/messages", response_model=MessageIngestResponse)
+def ingest(
+    request: MessageIngestRequest,
+    participant_id: str = Depends(current_shortcut_participant),
+) -> MessageIngestResponse:
+    preferences = _require_assistance(participant_id)
+    stored = ingest_message(
+        participant_id=participant_id, conversation_id=request.conversation_id,
+        sender=request.sender, text=request.text, received_at=request.received_at,
+        source_message_id=request.source_message_id,
+    )
+    if stored["duplicate"]:
+        scheduling, date_time, clarification = False, False, False
+        summary = "Duplicate event ignored; it was already ingested."
+    else:
+        context = recent_messages(participant_id, request.conversation_id, limit=12)
+        scheduling, date_time, clarification, summary = analyze_conversation(
+            context, allow_ai=preferences["ai_processing_consent"]
+        )
+    return MessageIngestResponse(
+        duplicate=stored["duplicate"], message_id=stored["message_id"],
+        conversation_id=request.conversation_id, received_at=stored["received_at"],
+        scheduling_intent=scheduling, detected_date_or_time=date_time,
+        needs_clarification=clarification, summary=summary,
+    )
+
+
+@app.get("/v1/conversations", response_model=ConversationListResponse)
+def conversations(participant_id: str = Depends(current_participant)) -> ConversationListResponse:
+    _require_assistance(participant_id)
+    return ConversationListResponse(conversations=[
+        ConversationSummary(**item) for item in list_conversations(participant_id)
+    ])
+
+
+@app.get("/v1/conversations/{conversation_id}/messages", response_model=ConversationMessagesResponse)
+def conversation_messages(
+    conversation_id: str,
+    limit: int = 50,
+    participant_id: str = Depends(current_participant),
+) -> ConversationMessagesResponse:
+    _require_assistance(participant_id)
+    if not 1 <= limit <= 100:
+        raise HTTPException(status_code=400, detail="limit must be between 1 and 100")
+    messages = list_messages(participant_id, conversation_id, limit=limit)
+    return ConversationMessagesResponse(
+        conversation_id=conversation_id,
+        messages=[ConversationMessage(**item) for item in messages],
+    )
 
 
 @app.post("/v1/messages/analyze", response_model=MessageAnalyzeResponse)
