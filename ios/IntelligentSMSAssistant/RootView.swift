@@ -88,7 +88,7 @@ struct SettingsView: View {
                 }
 
                 Section("Privacy commitments") {
-                    Label("Calendar events stay on this iPhone", systemImage: "calendar")
+                    Label("Calendar events are not accessed or uploaded", systemImage: "calendar")
                     Label("Only coarse availability is sent", systemImage: "clock")
                     Label("Messages are never sent automatically", systemImage: "hand.raised")
                     Label("Your token is stored in iOS Keychain", systemImage: "key")
