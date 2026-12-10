@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TypedDict
@@ -39,7 +40,7 @@ def _connect() -> sqlite3.Connection:
 
 
 def get_preferences(participant_id: str) -> Preferences:
-    with _connect() as connection:
+    with closing(_connect()) as connection:
         row = connection.execute(
             """SELECT assistance_enabled, ai_processing_consent,
                       consent_version, updated_at
@@ -68,8 +69,9 @@ def set_preferences(
     consent_version: str,
 ) -> Preferences:
     now = datetime.now(timezone.utc).isoformat()
-    with _connect() as connection:
-        connection.execute(
+    with closing(_connect()) as connection:
+        with connection:
+            connection.execute(
             """
             INSERT INTO participant_preferences
                 (participant_id, assistance_enabled, ai_processing_consent,
