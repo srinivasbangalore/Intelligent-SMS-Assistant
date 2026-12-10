@@ -46,7 +46,7 @@ def test_all_v1_routes_require_bearer_auth(api):
             "consent_version": VERSION,
         }),
         ("POST", "/v1/messages/analyze", {"text": "hello"}),
-        ("POST", "/v1/calendar/context", {"availability": "unknown", "window_label": "today"}),
+        ("POST", "/v1/calendar/context", {"availability": "unknown"}),
         ("POST", "/v1/suggestions/generate", {"incoming_message": "hello"}),
         ("POST", "/v1/feedback", {"suggestion_id": "s1", "rating": "helpful"}),
     ]
@@ -100,7 +100,7 @@ def test_analysis_rejects_oversized_or_untrusted_extra_fields(api, payload):
 def test_calendar_endpoint_rejects_event_payloads_and_only_accepts_coarse_state(api):
     opt_in(api)
     response = api.post("/v1/calendar/context", headers=auth(), json={
-        "availability": "available", "window_label": "Friday",
+        "availability": "available",
         "events": [{"title": "doctor appointment", "location": "private"}],
     })
     assert response.status_code == 422
@@ -115,7 +115,7 @@ def test_each_protected_endpoint_is_blocked_after_opt_out(api):
     assert off.status_code == 200
     calls = [
         ("POST", "/v1/messages/analyze", {"text": "meet tomorrow"}),
-        ("POST", "/v1/calendar/context", {"availability": "unknown", "window_label": "today"}),
+        ("POST", "/v1/calendar/context", {"availability": "unknown"}),
         ("POST", "/v1/suggestions/generate", {"incoming_message": "meet tomorrow"}),
         ("POST", "/v1/feedback", {"suggestion_id": "s1", "rating": "helpful"}),
     ]
@@ -211,3 +211,28 @@ def test_analysis_and_suggestions_do_not_echo_submitted_message(api):
     assert suggestions.status_code == 200
     assert private not in analysis.text
     assert private not in suggestions.text
+
+
+
+def test_validation_errors_do_not_echo_private_message_input(api):
+    opt_in(api)
+    private = "PRIVATE_VALIDATION_SENTINEL_2f91"
+    response = api.post("/v1/messages/analyze", headers=auth(), json={
+        "text": private, "unexpected_private_field": private,
+    })
+    assert response.status_code == 422
+    assert private not in response.text
+
+
+def test_calendar_context_accepts_only_one_coarse_value(api):
+    opt_in(api)
+    response = api.post("/v1/calendar/context", headers=auth(), json={
+        "availability": "busy",
+    })
+    assert response.status_code == 200
+    assert response.json() == {"participant_id": "alice", "availability": "busy"}
+    leaked = api.post("/v1/calendar/context", headers=auth(), json={
+        "availability": "busy", "window_label": "oncology appointment",
+    })
+    assert leaked.status_code == 422
+    assert "oncology appointment" not in leaked.text
