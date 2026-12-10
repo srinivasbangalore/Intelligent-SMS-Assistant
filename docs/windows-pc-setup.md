@@ -19,12 +19,13 @@ py -3.12 --version
 ## 2. Clone the project
 
 ```powershell
-cd $HOME\source
+New-Item -ItemType Directory -Force "$HOME\source" | Out-Null
+Set-Location "$HOME\source"
 git clone https://github.com/srinivasbangalore/Intelligent-SMS-Assistant.git
-cd Intelligent-SMS-Assistant
+Set-Location Intelligent-SMS-Assistant
 ```
 
-If the `source` folder does not exist, create it first with `New-Item -ItemType Directory $HOME\source`.
+The commands above create the folder if it does not already exist.
 
 Open the folder in VS Code:
 
@@ -104,6 +105,17 @@ For example:
 Use the Bob token separately and verify Bob remains opted out. Turn Alice's assistance off and verify her suggestions request returns HTTP 403. Do not use real private messages during initial tests.
 
 Stop the server with Ctrl+C.
+
+To rebuild from your PC after editing files, return to the repository root and push your commit:
+
+```powershell
+cd ..
+git add .
+git commit -m "Describe your change"
+git push origin main
+```
+
+GitHub Actions runs the matching backend or iOS workflow automatically when the changed paths match the workflow filters. Check the **Actions** tab for the result.
 
 ## 7. Build the iPhone app without owning a Mac
 
