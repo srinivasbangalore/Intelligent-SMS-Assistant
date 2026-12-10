@@ -109,8 +109,8 @@ def _request_anthropic(task: str, data: dict[str, Any], schema: dict[str, Any]) 
 
 def _request_local(task: str, data: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
     # llama.cpp server and Ollama expose compatible /v1/chat/completions APIs.
-    base_url = os.getenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:8080/v1").strip().rstrip("/")
-    model = os.getenv("LOCAL_LLM_MODEL", "Qwen2.5-7B-Instruct").strip()
+    base_url = os.getenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:11434/v1").strip().rstrip("/")
+    model = os.getenv("LOCAL_LLM_MODEL", "qwen2.5:7b").strip()
     if not base_url.startswith(("http://", "https://")):
         raise AIProviderError("LOCAL_LLM_BASE_URL must be an http(s) URL")
     user_prompt = (
