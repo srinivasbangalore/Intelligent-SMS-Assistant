@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 Availability = Literal["available", "busy", "unknown"]
@@ -81,3 +81,23 @@ class FeedbackRequest(StrictModel):
 
 class FeedbackResponse(StrictModel):
     accepted: Literal[True] = True
+
+
+class PreferencesUpdateRequest(StrictModel):
+    assistance_enabled: bool
+    ai_processing_consent: bool
+    consent_version: str = Field(min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def ai_consent_requires_assistance(self):
+        if self.ai_processing_consent and not self.assistance_enabled:
+            raise ValueError("AI processing consent requires assistance to be enabled")
+        return self
+
+
+class PreferencesResponse(StrictModel):
+    participant_id: str
+    assistance_enabled: bool
+    ai_processing_consent: bool
+    consent_version: str | None = None
+    updated_at: str | None = None
