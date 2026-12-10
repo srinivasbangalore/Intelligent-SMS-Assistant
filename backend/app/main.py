@@ -38,7 +38,7 @@ async def redact_validation_input(request, exc: RequestValidationError) -> JSONR
     # Pydantic's default 422 payload can echo rejected input, which may contain
     # a private message excerpt or calendar detail. Return locations/messages only.
     safe_errors = [
-        {key: value for key, value in error.items() if key != "input"}
+        {key: error[key] for key in ("type", "loc", "msg") if key in error}
         for error in exc.errors()
     ]
     return JSONResponse(status_code=422, content={"detail": safe_errors})
