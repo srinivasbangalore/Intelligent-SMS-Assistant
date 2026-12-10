@@ -27,5 +27,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: IntelligentSMSAssistant-simulator-app
-          path: ios/build/Build/Products/Debug-iphonesimulator/IntelligentSMSAssistant.app
+          path: ios/build/Build/Products/Debug-iphonesimulator/*.app
           if-no-files-found: error
