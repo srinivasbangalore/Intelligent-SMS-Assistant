@@ -154,7 +154,7 @@ A SwiftUI iOS 17+ client is available in [`ios/`](ios/README.md). It includes pa
 
 ## Automatic iPhone Messages ingestion pilot
 
-See [docs/automatic-shortcut-ingestion.md](docs/automatic-shortcut-ingestion.md) for the new Message Personal Automation bridge, dedicated ingestion-only credentials, persistent participant-isolated conversation history, and on-device validation checklist. This is a configured Shortcut workflow, not an installable Shortcut export. Universal all-sender capture is not guaranteed by iOS.
+See [docs/automatic-shortcut-ingestion.md](docs/automatic-shortcut-ingestion.md) for the new Message Personal Automation bridge, dedicated ingestion-only credentials, persistent participant-isolated conversation history, and on-device validation checklist. This is a configured Shortcut workflow, not an installable Shortcut export. Universal all-sender capture is not guaranteed by iOS. For a private iPhone-to-Windows pilot without a public API endpoint, follow [docs/tailscale-private-pilot.md](docs/tailscale-private-pilot.md).
 
 ## Important iOS limitations
 
